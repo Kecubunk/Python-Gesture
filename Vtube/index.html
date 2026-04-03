@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>Assistant - Live2D </title>
+    <script src="live2d.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/5.3.12/pixi.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0-beta.2/dist/cubism2.min.js"></script>
+    <style>
+      html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; background: transparent; }
+      body { display: flex; flex-direction: column; align-items: flex-start; position: fixed; width: 100%; }
+      #controls {
+        padding: 15px;
+        z-index: 100;
+        font-family: sans-serif;
+        color: white; 
+        text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: 250px;
+        pointer-events: auto;
+      }
+      .control-group { display: flex; align-items: center; justify-content: space-between; }
+      select { width: 150px; padding: 4px; border-radius: 5px; background: rgba(0,0,0,0.5); color: white; border: 1px solid #666; }
+      #canvas { width: 100vw; height: 100vh; position: fixed; top: 0; left: 0; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <div id="controls">
+      <div class="control-group">
+        <label>Model:</label>
+        <select id="model-selector">
+          <option value="https://cdn.jsdelivr.net/gh/evrstr/live2d-widget-models/live2d_evrstr/chiaki_kitty/model.json" selected>Kitty</option>
+          <option value="https://cdn.jsdelivr.net/gh/evrstr/live2d-widget-models/live2d_evrstr/haru/model.json">Haru</option>
+          <option value="https://cdn.jsdelivr.net/gh/evrstr/live2d-widget-models/live2d_evrstr/shizuku/model.json">Shizuku</option>
+          <option value="https://cdn.jsdelivr.net/gh/evrstr/live2d-widget-models/live2d_evrstr/miku/model.json">Miku</option>
+        </select>
+      </div>
+    </div>
+    <canvas id="canvas"></canvas>
+    <script>
+      const modelSelector = document.getElementById('model-selector');
+      let currentModel;
+
+      const app = new PIXI.Application({
+        view: document.getElementById('canvas'),
+        autoStart: true,
+        backgroundAlpha: 0,
+        resizeTo: window
+      });
+
+      async function loadModel(url) {
+        if (currentModel) app.stage.removeChild(currentModel);
+        try {
+          currentModel = await PIXI.live2d.Live2DModel.from(url);
+          const ratio = app.screen.height / currentModel.height;
+          currentModel.scale.set(ratio * 0.8);
+          currentModel.anchor.set(0.5, 0.5);
+          currentModel.position.set(app.screen.width / 2, app.screen.height * 0.6);
+          app.stage.addChild(currentModel);
+        } catch (e) {
+          console.error("Load error:", e);
+        }
+      }
+
+      let faceData = {
+          mouthOpen: 0,
+          eyeBlinkL: 1,
+          eyeBlinkR: 1,
+          eyeX: 0,
+          eyeY: 0,
+          headX: 0,
+          headY: 0,
+          headZ: 0
+      };
+
+      window.updateFace = (data) => {
+          faceData = data;
+      };
+
+      app.ticker.add(() => {
+          if (currentModel && currentModel.internalModel) {
+              const core = currentModel.internalModel.coreModel;
+              
+              // Head Movement (Angle X, Y, Z)
+              core.setParamFloat('PARAM_ANGLE_X', faceData.headX);
+              core.setParamFloat('PARAM_ANGLE_Y', faceData.headY);
+              core.setParamFloat('PARAM_ANGLE_Z', faceData.headZ);
+
+              // Mouth
+              core.setParamFloat('PARAM_MOUTH_OPEN_Y', faceData.mouthOpen);
+              
+              // Eye Blinking
+              core.setParamFloat('PARAM_EYE_L_OPEN', faceData.eyeBlinkL);
+              core.setParamFloat('PARAM_EYE_R_OPEN', faceData.eyeBlinkR);
+              
+              // Eye Ball Movement
+              core.setParamFloat('PARAM_EYE_BALL_X', faceData.eyeX);
+              core.setParamFloat('PARAM_EYE_BALL_Y', faceData.eyeY);
+
+              // Optional: Move body slightly with head
+              core.setParamFloat('PARAM_BODY_ANGLE_X', faceData.headX * 0.5);
+          }
+      });
+
+      modelSelector.addEventListener('change', (e) => loadModel(e.target.value));
+      window.addEventListener("load", () => {
+        setTimeout(() => loadModel(modelSelector.value), 500);
+      });
+    </script>
+  </body>
+</html>
